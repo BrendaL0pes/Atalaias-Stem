@@ -1,0 +1,1 @@
+-- Banco de dados inicial da aplicação Atalaias
