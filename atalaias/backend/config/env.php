@@ -18,32 +18,12 @@ function loadEnvFile(string $path): void
     }
 
     foreach ($lines as $line) {
-        $trimmed = trim($line);
-        if ($trimmed === '' || str_starts_with($trimmed, '#')) {
+        $entry = parseEnvLine($line);
+        if ($entry === null) {
             continue;
         }
 
-        $separatorPos = strpos($trimmed, '=');
-        if ($separatorPos === false) {
-            continue;
-        }
-
-        $key = trim(substr($trimmed, 0, $separatorPos));
-        $value = trim(substr($trimmed, $separatorPos + 1));
-
-        if ($key === '') {
-            continue;
-        }
-
-        // Remove aspas simples ou duplas externas, quando presentes.
-        if (
-            strlen($value) >= 2 &&
-            (($value[0] === '"' && $value[strlen($value) - 1] === '"') ||
-                ($value[0] === "'" && $value[strlen($value) - 1] === "'"))
-        ) {
-            $value = substr($value, 1, -1);
-        }
-
+        [$key, $value] = $entry;
         if (getenv($key) === false && !array_key_exists($key, $_ENV)) {
             putenv("{$key}={$value}");
             $_ENV[$key] = $value;
@@ -51,16 +31,44 @@ function loadEnvFile(string $path): void
     }
 }
 
+/** @return array{0: string, 1: string}|null */
+function parseEnvLine(string $line): ?array
+{
+    $trimmed = trim($line);
+    if ($trimmed === '' || str_starts_with($trimmed, '#')) {
+        $result = null;
+    } else {
+        $separatorPos = strpos($trimmed, '=');
+        if ($separatorPos === false) {
+            $result = null;
+        } else {
+            $key = trim(substr($trimmed, 0, $separatorPos));
+            if ($key === '') {
+                $result = null;
+            } else {
+                $value = trim(substr($trimmed, $separatorPos + 1));
+                $length = strlen($value);
+                if (
+                    $length >= 2
+                    && (($value[0] === '"' && $value[$length - 1] === '"')
+                        || ($value[0] === "'" && $value[$length - 1] === "'"))
+                ) {
+                    $value = substr($value, 1, -1);
+                }
+                $result = [$key, $value];
+            }
+        }
+    }
+    return $result;
+}
+
 function env(string $key, ?string $default = null): ?string
 {
     if (array_key_exists($key, $_ENV)) {
-        return (string) $_ENV[$key];
+        $value = (string) $_ENV[$key];
+    } else {
+        $environmentValue = getenv($key);
+        $value = $environmentValue !== false ? (string) $environmentValue : $default;
     }
-
-    $value = getenv($key);
-    if ($value !== false) {
-        return $value;
-    }
-
-    return $default;
+    return $value;
 }
